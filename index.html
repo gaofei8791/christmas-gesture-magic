@@ -1,0 +1,186 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Winter Studio · 沉浸式圣诞实景与手势魔法工坊</title>
+  <link rel="stylesheet" href="./styles.css?v=15" />
+</head>
+<body>
+  <!-- 硬件级 GPU 光学微反差锐化滤镜（解决 Mac 摄像头原生 720p 偏肉偏糊问题，发丝镜框瞬间清透锐利！） -->
+  <svg width="0" height="0" style="position:absolute;pointer-events:none;" aria-hidden="true">
+    <defs>
+      <filter id="apple-hd-sharpen" color-interpolation-filters="sRGB">
+        <feConvolveMatrix
+          order="3 3"
+          preserveAlpha="true"
+          kernelMatrix="0 -0.38 0 -0.38 2.52 -0.38 0 -0.38 0"
+        />
+      </filter>
+    </defs>
+  </svg>
+
+  <div id="stage">
+    <!-- 1080p 超清原生实景视频（零模糊层，保持发丝级锐利度） -->
+    <video id="bg-video" autoplay playsinline muted></video>
+
+    <!-- 35mm 电影级实景圣诞打卡地 + 光学光裹人像实时抠图融合画布 -->
+    <canvas id="world-backdrop-canvas" class="hidden"></canvas>
+
+    <!-- 3D 魔法画布（细腻落雪与1024px微距冰晶、十指极光星琴、飞蝶、烟花、豪华挂饰圣诞树） -->
+    <canvas id="magic-canvas"></canvas>
+
+    <!-- 前景互动层（参考图级纯白凹凸积雪台、雪人、炸炸与9只萌宠剧场、贴面穿戴） -->
+    <canvas id="world-foreground-canvas"></canvas>
+
+    <!-- 顶部 Apple visionOS 极简黑曜磨砂单行控制栏 -->
+    <header class="top-bar">
+      <div class="top-cluster left-cluster">
+        <button id="btn-guide-toggle" class="cluster-item brand-btn" title="点击查看全部手势与萌宠互动图鉴">
+          <span></span> Winter Studio
+        </button>
+        <span class="cluster-sep"></span>
+        <div id="to-pill" class="cluster-item to-inline" title="点击修改专属题献名字，回车确认">
+          <span class="muted-label">To</span>
+          <span id="to-name" contenteditable="true" spellcheck="false">闺蜜</span>
+        </div>
+        <span class="cluster-sep"></span>
+        <button id="scene-badge" class="cluster-item scene-btn" title="对着镜头比 ✌️Yeah 手势或点击此处切换实景圣诞打卡地">
+          📍 原生实景摄影棚
+        </button>
+      </div>
+
+      <div class="dynamic-island">
+        <span class="island-dot"></span>
+        <span id="gesture-toast">✌️比Yeah换实景打卡地 · 🌬️吹气散星花 · 🫰打响指化灰 · 🔫比7逗萌宠装死</span>
+      </div>
+
+      <div class="top-actions">
+        <button id="btn-next-scene" class="vision-btn" title="也可对着镜头比 ✌️Yeah 切换实景打卡地">换景</button>
+        <button id="btn-style-toggle" class="vision-btn" title="美颜提亮 / 冰晶暗角 / 贴面眼罩 / 丝绒礼服 / 切歌">造型</button>
+        <button id="btn-upload-photo" class="vision-btn" title="导入照片挂上圣诞树正前方">挂照片</button>
+        <input id="photo-upload-input" type="file" accept="image/*" multiple class="hidden" />
+        <button id="btn-open-wish" class="vision-btn">许愿</button>
+        <button id="btn-toggle-music" class="vision-btn">配乐</button>
+        <button id="btn-clean-hud" class="vision-btn" title="按 H 键隐藏界面">沉浸</button>
+      </div>
+    </header>
+
+    <!-- 造型、冰晶暗角与配乐面板 -->
+    <div id="style-popover" class="guide-popover style-popover hidden">
+      <div class="guide-popover-title">
+        <span>高定穿戴 · 冰晶画框 · 原声</span>
+        <span id="btn-style-close" style="cursor:pointer; opacity:0.7;">✕</span>
+      </div>
+
+      <div class="style-row">
+        <div class="style-label"><span>高清冷白皮提亮（不损锐度）</span><span id="beauty-value">35</span></div>
+        <input id="beauty-range" type="range" min="0" max="100" value="35" />
+      </div>
+
+      <label class="style-toggle">
+        <span>❄️ 冰晶霜花玻璃暗角</span>
+        <input id="toggle-frame" type="checkbox" />
+      </label>
+      <label class="style-toggle">
+        <span>🎭 3D 贴面法式蕾丝眼罩（露出真眼）</span>
+        <input id="toggle-mask" type="checkbox" />
+      </label>
+      <label class="style-toggle">
+        <span>🖤 黑天鹅丝绒抹胸礼服 + 碎钻链</span>
+        <input id="toggle-gown" type="checkbox" />
+      </label>
+
+      <div class="style-actions">
+        <button id="btn-headwear" class="vision-btn">🦌 换头饰</button>
+        <button id="btn-next-track" class="vision-btn">🎵 切换名曲</button>
+        <button id="btn-toggle-skeleton" class="vision-btn">指尖光环</button>
+      </div>
+      <div id="track-name" class="style-hint">当前原声：坂本龙一 · Mr. Lawrence</div>
+    </div>
+
+    <!-- 玩法全图鉴 -->
+    <div id="guide-popover" class="guide-popover hidden">
+      <div class="guide-popover-title">
+        <span>Winter Studio · 手势与萌宠剧场图鉴</span>
+        <span id="btn-guide-close" style="cursor:pointer; opacity:0.7;">✕</span>
+      </div>
+      <div class="guide-grid">
+        <div class="guide-cell"><b>✌️ 比 Yeah（剪刀手）</b>切换慕尼黑集市/芬兰极光/纽约冰场/巴黎香街实景融合</div>
+        <div class="guide-cell"><b>🔫 对下方雪台比“7”</b>小麋鹿/企鹅/姜饼人/小白狗等集体仰倒装死</div>
+        <div class="guide-cell"><b>😘 手触嘴唇送飞吻</b>堆雪人小白狗、躺雪小奶猫、胡桃夹子等看你哈哈大笑</div>
+        <div class="guide-cell"><b>🙌 双手 10 指张开</b>十指空气星琴（弹动手指放冷烟花弹竖琴）+ 花田盛开</div>
+        <div class="guide-cell"><b>🖖 伸出 3 根手指</b>指尖源源不断飞出扇翅幻彩蝴蝶</div>
+        <div class="guide-cell"><b>🤏 上半屏拇+食指拉开</b>捕获白色落雪粒绽放 1024px 超微距六角冰晶</div>
+        <div class="guide-cell"><b>🌬️ 对镜头嘟嘴吹气</b>一口仙气把满屏星星、小花、雪粒全部吹散</div>
+        <div class="guide-cell"><b>☝️ 1 根食指画笔</b>上半屏点亮钻石星，下半屏长出《指尖情书》小花</div>
+        <div class="guide-cell"><b>🖐️ 挥手 ↔ ✊ 握拳</b>挥手落雪堆积底部纯白雪台；握拳让落雪悬停半空</div>
+        <div class="guide-cell"><b>🤘 摇滚手势(食+小指)</b>发射高空盛大礼花</div>
+        <div class="guide-cell"><b>👍 竖起大拇指</b>召唤圣诞老人双驯鹿雪橇飞越夜空撒礼盒</div>
+        <div class="guide-cell"><b>🙏 双手竖直合十</b>点亮柳柳同款流光星尘圣诞树与线框发光礼盒</div>
+        <div class="guide-cell"><b>👀 连眨两下 / 😉 Wink</b>连眨换麋鹿角星冠；单眼 Wink 眼角爆心；闭眼流星</div>
+        <div class="guide-cell"><b>🫰 灭霸响指(拇+中指)</b>万物化灰回到纯净人物态，再挥手立即恢复落雪</div>
+      </div>
+    </div>
+
+    <div id="director-prompt" class="director-prompt hidden"></div>
+    <div id="polaroid-tray" class="polaroid-tray"></div>
+
+    <div id="wish-panel" class="wish-panel hidden">
+      <div class="wish-heading">🎄 圣诞树已点亮 · 许下你的心愿</div>
+      <div class="wish-row">
+        <input id="wish-input" class="wish-input" type="text" maxlength="24" placeholder="输入圣诞心愿…" />
+        <button id="btn-submit-wish" class="vision-btn white-pill">挂上心愿</button>
+        <button id="btn-close-wish" class="vision-btn">✕</button>
+      </div>
+      <div class="quick-wishes">
+        <span class="wish-chip" data-wish="平安喜乐，万事胜意">平安喜乐</span>
+        <span class="wish-chip" data-wish="新的一年闪闪发光">闪闪发光</span>
+        <span class="wish-chip" data-wish="顺遂无虞，皆得所愿">皆得所愿</span>
+      </div>
+    </div>
+
+    <!-- 底部参考图同款深色冰霜裂纹圆角长条栏（顶部自动堆积纯白凹凸白雪与雪人萌宠乐园！） -->
+    <footer class="vision-dock">
+      <div class="gesture-group">
+        <div class="dock-item" data-action="scene" title="比 ✌️Yeah 切换35mm电影级实景打卡地">✌️ 打卡地</div>
+        <div class="dock-item" data-action="aurora" title="🙌 张开十指弹奏空气星琴与盛开花田">🙌 十指星琴</div>
+        <div class="dock-item" data-action="butterfly" title="🖖 伸出3指飞出幻彩蝴蝶">🖖 蝴蝶</div>
+        <div class="dock-item" data-action="star_flower" title="☝️ 食指点星与种小雏菊">☝️ 星与花</div>
+        <div class="dock-item" data-action="gun" title="🔫 对雪地比7让小麋鹿、企鹅、姜饼人等集体倒地装死">🔫 比7装死</div>
+        <div class="dock-item" data-action="kiss" title="😘 手触嘴唇送飞吻，全体雪地萌宠看你哈哈大笑">😘 飞吻逗宠</div>
+        <div class="dock-item" data-action="firework" title="🤘 摇滚手势放高空烟花">🤘 烟花</div>
+        <div class="dock-item" data-action="santa" title="👍 竖大拇指召圣诞老人">👍 圣诞老人</div>
+        <div class="dock-item" data-action="tree" title="🙏 双手合十点亮6层翠松星尘圣诞树">🙏 圣诞树</div>
+        <div class="dock-item" data-action="tree_spread" title="切换圣诞树星尘散开 / 聚拢">✨ 树散聚</div>
+        <div class="dock-item" data-action="blow" title="🌬️ 对镜头嘟嘴吹气（或按B键）把星星、小花、雪粒全部吹散！">🌬️ 吹散</div>
+        <div class="dock-item" data-action="snap" title="🫰 灭霸打响指（拇+中指搓开或按X键）万物化灰清场">🫰 响指</div>
+      </div>
+
+      <div class="dock-sep"></div>
+
+      <div class="camera-controls">
+        <button id="btn-snap-photo" class="vision-btn" title="拍照稳稳挂上圣诞树正面（也可比👌OK）">拍照挂树</button>
+        <button id="btn-record-video" class="vision-btn"><span class="rec-dot"></span> 录视频</button>
+        <button id="btn-director-mode" class="vision-btn white-pill">🎬 拍大片</button>
+      </div>
+    </footer>
+
+    <div id="countdown-overlay">3</div>
+    <div id="flash-overlay"></div>
+
+    <div id="result-modal" class="modal-backdrop hidden">
+      <div class="modal-card">
+        <div id="modal-title" class="modal-title">专属圣诞大片已生成</div>
+        <div id="modal-media-wrap" class="modal-media-wrap"></div>
+        <div class="modal-actions">
+          <button id="modal-download-btn" class="vision-btn white-pill">保存到本地</button>
+          <button id="modal-close-btn" class="vision-btn">继续创作</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <script type="module" src="./js/app.js?v=15"></script>
+</body>
+</html>
